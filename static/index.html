@@ -4,222 +4,126 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>POWERTRACE</title>
-<script src="/static/chart.umd.js"></script>  <!-- Chart.js 4.4.1 disimpan lokal: dashboard tetap jalan tanpa internet -->
-<style>
-  :root{--bg:#0f1720;--card:#17222e;--line:#263545;--text:#e6edf3;--muted:#8fa3b5;--accent:#f5b301;
-        --aktif:#22c55e;--idle:#38bdf8;--standby:#f59e0b;--mati:#94a3b8}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
-  h1{margin:0;font-size:20px;letter-spacing:2px}h1 span{color:var(--accent)}
-  h2{margin:0;font-size:17px}
-  .controls{display:flex;gap:8px;flex-wrap:wrap}
-  select,button,input{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px}
-  button{cursor:pointer}button:hover{border-color:var(--accent)}
-  main{padding:20px;max-width:1200px;margin:auto;display:grid;gap:16px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-  .label{color:var(--muted);font-size:13px}.val{font-size:28px;font-weight:700;margin-top:4px}.unit{font-size:14px;color:var(--muted);font-weight:400}
-  #statusCard{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
-  #status{font-size:32px;font-weight:800;padding:6px 18px;border-radius:10px;background:var(--mati);color:#0f1720;display:inline-block;margin:6px 0}
-  .note{color:var(--muted);font-size:12.5px;line-height:1.5}
-  .two{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:900px){.two{grid-template-columns:1fr}}
-  table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
-  .chartWrap{position:relative;height:380px;margin-top:10px}
-  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:12px}
-  .lg{display:flex;gap:8px;align-items:flex-start;font-size:13px}
-  .sw{flex:0 0 14px;height:14px;border-radius:4px;margin-top:2px}
-  .lg b{display:block}
-  .bar{display:flex;height:22px;border-radius:6px;overflow:hidden;margin:8px 0;background:var(--line)}
-  .bar div{height:100%}
-  .durs td:first-child{width:18px}
-  .chartHead{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px}
-</style>
+<link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
 <header>
   <h1>POWER<span>TRACE</span></h1>
-  <div class="controls">
-    <select id="perangkat"></select>
-    <input id="baru" placeholder="perangkat baru" size="12">
-    <button onclick="tambah()">Pilih / Tambah</button>
-    <select id="rentang">
+  <div class="bar">
+    <span class="pill" id="sumber"><span class="dot" id="sumberDot"></span><span id="sumberTxt">Menghubungkan…</span></span>
+    <select id="rentang" aria-label="Rentang grafik">
       <option value="2">2 menit</option><option value="5" selected>5 menit</option><option value="10">10 menit</option>
       <option value="60">1 jam</option><option value="1440">24 jam</option>
     </select>
     <button onclick="location.href='/api/export.csv'">Unduh CSV</button>
+    <button id="tema" title="Ganti tema terang/gelap">Tema</button>
   </div>
 </header>
-<main>
-  <div class="card" id="statusCard">
-    <div>
-      <div class="label">Kondisi perangkat <b id="nama">-</b> saat ini</div>
-      <div id="status">-</div>
-      <div class="note">Ditentukan dari pola daya 5 detik terakhir: daya tengah <span id="mean">-</span> W, naik-turun <span id="std">-</span> W.</div>
-    </div>
-    <div class="note" id="updated">-</div>
-  </div>
 
-  <div class="grid">
+<main>
+  <section>
+    <div class="chartHead" style="margin-bottom:8px"><h2>Perangkat yang diukur</h2><span class="note">Pilih perangkat yang sedang dicolok ke POWERTRACE.</span></div>
+    <div class="devs" id="devs"></div>
+  </section>
+
+  <section class="card hero">
+    <div>
+      <div class="label">Kondisi <b id="nama" style="text-transform:capitalize">-</b> saat ini</div>
+      <div class="status" id="status">-</div>
+      <div class="meaning" id="arti">-</div>
+      <div class="note" id="basis">-</div>
+    </div>
+    <div class="note" id="updated" style="text-align:right">-</div>
+  </section>
+
+  <section class="grid">
     <div class="card"><div class="label">Tegangan</div><div class="val" id="v">-<span class="unit"> V</span></div></div>
     <div class="card"><div class="label">Arus</div><div class="val" id="i">-<span class="unit"> A</span></div></div>
     <div class="card"><div class="label">Daya</div><div class="val" id="p">-<span class="unit"> W</span></div></div>
     <div class="card"><div class="label">Energi (counter PZEM)</div><div class="val" id="e">-<span class="unit"> kWh</span></div></div>
     <div class="card"><div class="label">Faktor daya</div><div class="val" id="pf">-</div></div>
-  </div>
+  </section>
 
-  <div class="card">
+  <section class="card">
     <div class="chartHead">
-      <div>
-        <h2>Daya perangkat setiap detik</h2>
-        <div class="note" id="info">-</div>
-      </div>
-      <div class="note">Arahkan kursor ke grafik untuk melihat nilai tiap sampel.</div>
+      <div><h2>Daya setiap detik</h2><div class="note" id="info">-</div></div>
+      <div class="note">Arahkan kursor ke grafik untuk melihat tiap sampel.</div>
     </div>
     <div class="chartWrap"><canvas id="chart"></canvas></div>
-    <div class="note" style="margin-top:8px">
-      <b>Cara membaca:</b> setiap titik adalah satu sampel PZEM (1 detik). Warna latar menunjukkan kondisi perangkat pada saat itu.
-      Garis putus-putus adalah batas daya (ambang) yang memisahkan satu kondisi dengan kondisi berikutnya.
-      Kondisi ditentukan dari pola 5 detik terakhir, jadi warna latar baru berganti sekitar 3–5 detik setelah daya berubah.
-    </div>
+    <div class="note" style="margin-top:8px"><b>Cara membaca:</b> setiap titik adalah satu sampel PZEM (±1 detik). Warna latar menunjukkan kondisi perangkat.
+      Garis putus-putus adalah ambang daya untuk perangkat ini. Kondisi ditentukan dari pola beberapa detik terakhir, jadi warna latar berganti sedikit setelah daya berubah.</div>
     <div class="legend" id="legend"></div>
-  </div>
+  </section>
 
-  <div class="two">
+  <section class="three">
+    <div class="card">
+      <h2>Profil &amp; ambang</h2>
+      <div class="note" id="profilInfo">-</div>
+      <table id="ambangTbl" style="margin-top:8px"></table>
+      <div class="ref note" id="ref">-</div>
+      <div class="actions">
+        <button class="primary" onclick="bukaKalibrasi()">Kalibrasi</button>
+        <button onclick="bukaAmbang()">Ubah ambang</button>
+        <button class="ghost" onclick="resetAmbang()">Pakai ambang bawaan</button>
+        <button class="ghost danger" onclick="hapusPerangkat()">Hapus</button>
+      </div>
+    </div>
     <div class="card">
       <h2>Lama tiap kondisi</h2>
       <div class="note" id="durInfo">-</div>
-      <div class="bar" id="durBar"></div>
-      <table class="durs" id="durTable"></table>
+      <div class="stackbar" id="durBar"></div>
+      <table id="durTbl"></table>
     </div>
     <div class="card">
-      <h2>Energi dan biaya (24 jam)</h2>
-      <table id="ringkasan"></table>
-      <p class="note">Tarif: Rp<span id="tarif">-</span>/kWh (ubah di config.json)</p>
+      <h2>Energi &amp; biaya (24 jam)</h2>
+      <label class="note" for="golongan">Golongan tarif PLN</label>
+      <select id="golongan" style="width:100%;margin:4px 0 10px"></select>
+      <table id="biayaTbl"></table>
+      <p class="note">Biaya = energi (kWh) × tarif. Tarif triwulan IV 2025.</p>
     </div>
-  </div>
+  </section>
 </main>
-<script>
-const KONDISI=['AKTIF','IDLE','STANDBY','MATI'];
-const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const norm=s=>s==='HIDUP'?'AKTIF':s;                 // data lama masih bertuliskan HIDUP
-const warnaOf=s=>{const k=norm(s);return KONDISI.includes(k)?css('--'+k.toLowerCase()):'#ef4444'};
-const fmt=(x,d)=>x==null?'-':Number(x).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
-const jam=ts=>new Date(ts*1000).toLocaleTimeString('id-ID');
-function durasi(s){s=Math.round(s);if(s<60)return s+' detik';const m=Math.floor(s/60),d=s%60;
-  if(m<60)return m+' mnt '+d+' dtk';return Math.floor(m/60)+' jam '+(m%60)+' mnt';}
-function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 
-let profil=null, rows=[];
+<!-- tambah perangkat -->
+<dialog id="dlgTambah"><form class="dlg" method="dialog" onsubmit="return false">
+  <header><h2>Tambah perangkat</h2><p class="note" style="margin:4px 0 0">Pilih jenisnya supaya ambang awal langsung terisi dari data referensi.</p></header>
+  <label class="note" for="namaBaru">Nama perangkat</label>
+  <input id="namaBaru" placeholder="mis. laptop fenny, kipas lab, tv kelas" maxlength="30">
+  <div class="presets" id="presets"></div>
+  <div class="ref note" id="presetInfo">-</div>
+  <div class="err" id="errTambah"></div>
+  <div class="actions" style="justify-content:flex-end"><button value="cancel" onclick="dlgTambah.close()">Batal</button><button class="primary" onclick="simpanTambah()">Tambah &amp; pilih</button></div>
+</form></dialog>
 
-// ---- plugin: blok warna latar per kondisi + label nama kondisi
-const bandPlugin={id:'bands',beforeDatasetsDraw(c){
-  const {ctx,chartArea:a,scales:{x}}=c; if(!rows.length)return;
-  const half=rows.length>1?(x.getPixelForValue(1)-x.getPixelForValue(0))/2:20;
-  let start=0;
-  for(let k=1;k<=rows.length;k++){
-    if(k<rows.length && norm(rows[k].status)===norm(rows[start].status))continue;
-    const st=norm(rows[start].status), col=warnaOf(st);
-    const x0=Math.max(a.left,x.getPixelForValue(start)-half), x1=Math.min(a.right,x.getPixelForValue(k-1)+half);
-    ctx.save();ctx.fillStyle=hexA(col,0.16);ctx.fillRect(x0,a.top,x1-x0,a.bottom-a.top);
-    ctx.fillStyle=col;ctx.fillRect(x0,a.top,x1-x0,4);
-    if(x1-x0>46){ctx.font='600 12px system-ui';ctx.fillStyle=col;ctx.textAlign='center';
-      ctx.fillText(st,(x0+x1)/2,a.top+18);}
-    ctx.restore(); start=k;
-  }}};
+<!-- kalibrasi -->
+<dialog id="dlgKal"><form class="dlg" method="dialog" onsubmit="return false">
+  <header><h2>Kalibrasi <span id="kalNama" style="text-transform:capitalize"></span></h2>
+    <p class="note" style="margin:4px 0 0">Buat perangkat berada di tiap kondisi, lalu tekan <b>Rekam</b>. Alat merekam 15 detik dan mengambil daya tengahnya. Ambang baru = titik tengah antara dua kondisi yang bersebelahan. Kondisi yang tidak ada di perangkat ini boleh dilewati.</p></header>
+  <div class="steps" id="steps"></div>
+  <div class="ref note" id="kalHasil">Belum ada kondisi yang direkam.</div>
+  <div class="err" id="errKal"></div>
+  <div class="actions" style="justify-content:flex-end"><button value="cancel" onclick="tutupKal()">Tutup</button><button class="primary" onclick="simpanKal()">Simpan ambang</button></div>
+</form></dialog>
 
-// ---- plugin: garis ambang putus-putus + labelnya
-const thrPlugin={id:'thr',afterDatasetsDraw(c){
-  if(!profil)return; const {ctx,chartArea:a,scales:{y}}=c;
-  const garis={};                                    // gabungkan ambang yang nilainya sama
-  [['mati','MATI','STANDBY'],['standby','STANDBY','IDLE'],['idle','IDLE','AKTIF']].forEach(([k,bawah,atas])=>{
-    const v=profil[k]; (garis[v]=garis[v]||[]).push([bawah,atas]);});
-  for(const [v,pairs] of Object.entries(garis)){
-    const py=y.getPixelForValue(+v); if(py<a.top||py>a.bottom)continue;
-    const teks=`batas ${fmt(+v,1)} W: ${pairs[0][0]} | ${pairs[pairs.length-1][1]}`;
-    ctx.save();ctx.strokeStyle='rgba(230,237,243,.55)';ctx.setLineDash([6,5]);ctx.lineWidth=1;
-    ctx.beginPath();ctx.moveTo(a.left,py);ctx.lineTo(a.right,py);ctx.stroke();ctx.setLineDash([]);
-    ctx.font='11.5px system-ui';const w=ctx.measureText(teks).width;
-    ctx.fillStyle='rgba(15,23,32,.85)';ctx.fillRect(a.right-w-10,py-15,w+8,14);
-    ctx.fillStyle='#e6edf3';ctx.textAlign='right';ctx.fillText(teks,a.right-6,py-4);ctx.restore();
-  }}};
+<!-- ubah ambang -->
+<dialog id="dlgAmbang"><form class="dlg" method="dialog" onsubmit="return false">
+  <header><h2>Ubah ambang</h2><p class="note" style="margin:4px 0 0">Daya di bawah ambang MATI → MATI, di bawah ambang STANDBY → STANDBY, di bawah ambang IDLE (dan stabil) → IDLE, selain itu AKTIF. Samakan dua ambang untuk melewati satu kondisi.</p></header>
+  <div class="row">
+    <label>Ambang MATI (W)<input id="aMati" type="number" step="0.01" min="0"></label>
+    <label>Ambang STANDBY (W)<input id="aStandby" type="number" step="0.01" min="0"></label>
+    <label>Ambang IDLE (W)<input id="aIdle" type="number" step="0.01" min="0"></label>
+  </div>
+  <div class="err" id="errAmbang"></div>
+  <div class="actions" style="justify-content:flex-end"><button value="cancel" onclick="dlgAmbang.close()">Batal</button><button class="primary" onclick="simpanAmbang()">Simpan</button></div>
+</form></dialog>
 
-const chart=(typeof Chart==='undefined')?null:new Chart(document.getElementById('chart'),{type:'line',
-  data:{labels:[],datasets:[{label:'Daya',data:[],borderColor:'rgba(230,237,243,.85)',borderWidth:1.6,tension:0,
-    pointRadius:c=>rows.length<=600?2.4:0, pointHoverRadius:5,
-    pointBackgroundColor:c=>warnaOf(rows[c.dataIndex]?.status), pointBorderWidth:0}]},
-  options:{animation:false,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-    plugins:{legend:{display:false},
-      tooltip:{displayColors:false,callbacks:{
-        title:it=>'Pukul '+jam(rows[it[0].dataIndex].ts),
-        label:it=>{const r=rows[it.dataIndex];return [`Daya: ${fmt(r.p,1)} W`,`Kondisi: ${norm(r.status)}`,`Sampel ke-${it.dataIndex+1}`]}}}},
-    scales:{
-      x:{title:{display:true,text:'Waktu (jam:menit:detik)',color:'#8fa3b5'},ticks:{color:'#8fa3b5',maxTicksLimit:8,maxRotation:0},grid:{color:'rgba(38,53,69,.6)'}},
-      y:{beginAtZero:true,title:{display:true,text:'Daya (watt)',color:'#8fa3b5'},ticks:{color:'#8fa3b5'},grid:{color:'rgba(38,53,69,.6)'}}}},
-  plugins:[bandPlugin,thrPlugin]});
-
-async function j(u,o){const r=await fetch(u,o);return r.json()}
-
-function legend(){
-  if(!profil)return;
-  const t={AKTIF:`Sedang dipakai: daya ≥ ${fmt(profil.idle,1)} W atau naik-turun`,
-           IDLE:`Menyala tapi tidak dipakai: ${fmt(profil.standby,1)}–${fmt(profil.idle,1)} W dan stabil`,
-           STANDBY:`Siaga, masih menarik daya: ${fmt(profil.mati,1)}–${fmt(profil.standby,1)} W`,
-           MATI:`Mati: daya < ${fmt(profil.mati,1)} W`};
-  document.getElementById('legend').innerHTML=KONDISI.map(k=>
-    `<div class="lg"><span class="sw" style="background:${warnaOf(k)}"></span><div><b>${k}</b><span class="note">${t[k]}</span></div></div>`).join('');
-}
-
-async function latest(){
-  const d=await j('/api/latest');
-  for(const k of ['v','i','p','e','pf']){const el=document.getElementById(k);
-    el.firstChild.nodeValue=fmt(d[k],{v:1,i:3,p:1,e:3,pf:2}[k]);}
-  const s=document.getElementById('status'),st=norm(d.status);s.textContent=st;s.style.background=warnaOf(st);
-  document.getElementById('nama').textContent=d.perangkat||'-';
-  document.getElementById('mean').textContent=fmt(d.p_level,1);document.getElementById('std').textContent=fmt(d.p_fluk,2);
-  document.getElementById('updated').textContent=d.ts?'Update terakhir: '+jam(d.ts):'Belum ada data';
-}
-
-async function history(){
-  const m=+document.getElementById('rentang').value,p=document.getElementById('perangkat').value;
-  rows=await j(`/api/history?menit=${m}&perangkat=${encodeURIComponent(p)}`);
-  const dtRata=rows.length>1?(rows.at(-1).ts-rows[0].ts)/(rows.length-1):0;
-  document.getElementById('info').textContent=rows.length?
-    `${rows.length.toLocaleString('id-ID')} sampel · 1 sampel tiap ${fmt(dtRata,2)} detik (≈ ${fmt(dtRata?1/dtRata:0,2)} Hz) · semua sampel ditampilkan`:'Belum ada data';
-  if(chart){chart.data.labels=rows.map(r=>jam(r.ts));chart.data.datasets[0].data=rows.map(r=>r.p);chart.update();}
-  // lama tiap kondisi dalam rentang grafik
-  const dur={};for(let k=1;k<rows.length;k++){const dt=rows[k].ts-rows[k-1].ts;if(dt>0&&dt<10){const s=norm(rows[k-1].status);dur[s]=(dur[s]||0)+dt;}}
-  const total=Object.values(dur).reduce((a,b)=>a+b,0);
-  document.getElementById('durInfo').textContent=total?`Dalam ${durasi(total)} terakhir (rentang grafik)`:'Belum ada data';
-  document.getElementById('durBar').innerHTML=KONDISI.filter(k=>dur[k]).map(k=>
-    `<div title="${k}" style="width:${dur[k]/total*100}%;background:${warnaOf(k)}"></div>`).join('');
-  document.getElementById('durTable').innerHTML=KONDISI.map(k=>
-    `<tr><td><span class="sw" style="display:inline-block;width:12px;height:12px;background:${warnaOf(k)}"></span></td><td>${k}</td><td>${durasi(dur[k]||0)}</td><td>${total?fmt((dur[k]||0)/total*100,0):0}%</td></tr>`).join('');
-}
-
-async function summary(){
-  const s=await j('/api/summary');document.getElementById('tarif').textContent=fmt(s.tarif_per_kwh,2);
-  let html='<tr><th>Perangkat</th><th>kWh</th><th>Biaya</th></tr>';
-  for(const [n,d] of Object.entries(s.perangkat))
-    html+=`<tr><td>${n}</td><td>${fmt(d.kwh,4)}</td><td>Rp${fmt(d.biaya_rp,2)}</td></tr>`;
-  document.getElementById('ringkasan').innerHTML=html;
-}
-
-async function loadPerangkat(){
-  const c=await j('/api/config');const sel=document.getElementById('perangkat');
-  sel.innerHTML=Object.keys(c.profil).map(n=>`<option ${n===c.perangkat_aktif?'selected':''}>${n}</option>`).join('');
-  profil=c.profil[sel.value]||Object.values(c.profil)[0]; legend();
-}
-async function tambah(){
-  const nama=document.getElementById('baru').value||document.getElementById('perangkat').value;
-  await j('/api/perangkat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nama})});
-  document.getElementById('baru').value='';await loadPerangkat();history();
-}
-document.getElementById('perangkat').onchange=async()=>{const c=await j('/api/config');
-  profil=c.profil[document.getElementById('perangkat').value];legend();history();};
-document.getElementById('rentang').onchange=history;
-loadPerangkat().then(()=>{latest();history();summary();});
-setInterval(latest,1000);setInterval(history,2000);setInterval(summary,10000);
-</script>
+<!-- Urutan penting: Chart.js -> util -> ikon -> grafik -> tampilan -> dialog -> app -->
+<script src="/static/chart.umd.js"></script>  <!-- Chart.js 4.4.1 lokal, jalan tanpa internet -->
+<script src="/static/js/util.js"></script>
+<script src="/static/js/ikon.js"></script>
+<script src="/static/js/grafik.js"></script>
+<script src="/static/js/tampilan.js"></script>
+<script src="/static/js/dialog.js"></script>
+<script src="/static/js/app.js"></script>
 </body>
 </html>
