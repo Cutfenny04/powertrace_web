@@ -1,0 +1,22 @@
+{
+  "tarif_per_kwh": 1444.7,
+  "perangkat_aktif": "laptop",
+  "window_detik": 5,
+  "profil": {
+    "laptop": {
+      "mati": 0.5,
+      "standby": 3.0,
+      "idle": 15.0
+    },
+    "tv": {
+      "mati": 0.3,
+      "standby": 3.0,
+      "idle": 3.0
+    },
+    "kipas": {
+      "mati": 0.5,
+      "standby": 0.5,
+      "idle": 0.5
+    }
+  }
+}
