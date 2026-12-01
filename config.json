@@ -1,22 +1,42 @@
 {
-  "tarif_per_kwh": 1444.7,
-  "perangkat_aktif": "laptop",
+  "perangkat_aktif": "iphone 13",
   "window_detik": 5,
   "profil": {
     "laptop": {
       "mati": 0.5,
-      "standby": 3.0,
-      "idle": 15.0
+      "standby": 2.0,
+      "idle": 12.0,
+      "jenis": "laptop",
+      "dikalibrasi": false
     },
     "tv": {
-      "mati": 0.3,
+      "mati": 0.2,
       "standby": 3.0,
-      "idle": 3.0
+      "idle": 3.0,
+      "jenis": "tv",
+      "dikalibrasi": false
     },
     "kipas": {
+      "mati": 0.2,
+      "standby": 1.5,
+      "idle": 1.5,
+      "jenis": "kipas",
+      "dikalibrasi": false
+    },
+    "laptop achmady": {
+      "jenis": "laptop_gaming",
       "mati": 0.5,
-      "standby": 0.5,
-      "idle": 0.5
+      "standby": 2.0,
+      "idle": 25.0,
+      "dikalibrasi": false
+    },
+    "iphone 13": {
+      "jenis": "charger_hp",
+      "mati": 0.6,
+      "standby": 0.7,
+      "idle": 1.5,
+      "dikalibrasi": true
     }
-  }
+  },
+  "golongan": 4
 }

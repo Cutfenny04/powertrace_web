@@ -20,14 +20,17 @@ server/
   api.py                   alamat-alamat website (/api/...)
 static/
   index.html               kerangka halaman
-  css/style.css            warna & tata letak
-  js/util.js               fungsi bantu + variabel bersama
+  css/style.css            palet warna (emerald, forest, emas, hitam, charcoal, putih) & tata letak
+  js/util.js               fungsi bantu, angka bergerak, notifikasi, bunyi
   js/ikon.js               ikon perangkat
-  js/grafik.js             grafik daya (Chart.js)
-  js/tampilan.js           mengisi kartu, angka, tabel
-  js/dialog.js             pop-up tambah perangkat, kalibrasi, ubah ambang
-  js/app.js                tema, tombol, ambil data berkala
-  chart.umd.js             Chart.js 4.4.1 (lokal, tanpa internet)
+  js/grafik.js             grafik daya: zoom, geser, pilih rentang, pita kondisi, penanda
+  js/tampilan.js           kartu perangkat, angka live, riwayat kejadian
+  js/analisis.js           ringkasan rentang, simulasi biaya, bandingkan perangkat
+  js/dialog.js             tambah perangkat, wizard kalibrasi, ubah ambang
+  js/presentasi.js         mode presentasi layar penuh
+  js/app.js                sambungan tombol, ambil data berkala
+  vendor/                  Chart.js 4.4.1, plugin zoom 2.0.1, Hammer.js 2.0.8 (lokal, tanpa internet)
+  fonts/                   IBM Plex Sans & Mono (lokal)
 config.json, powertrace.db dibuat otomatis saat program jalan
 ```
 

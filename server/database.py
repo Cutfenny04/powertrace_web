@@ -18,7 +18,13 @@ def _buka():
     c.execute("""CREATE TABLE IF NOT EXISTS readings(
         ts REAL, perangkat TEXT, v REAL, i REAL, p REAL, e REAL, f REAL, pf REAL, status TEXT)""")
     c.execute("CREATE INDEX IF NOT EXISTS idx_ts ON readings(ts)")
+    kolom = [r[1] for r in c.execute("PRAGMA table_info(readings)")]
+    if "p_mentah" not in kolom:         # database versi lama: tambah kolom daya mentah
+        c.execute("ALTER TABLE readings ADD COLUMN p_mentah REAL")
     c.execute("UPDATE readings SET status='AKTIF' WHERE status='HIDUP'")   # data versi lama
+    # penanda kejadian yang diketik di grafik, mis. "kecepatan 2"
+    c.execute("""CREATE TABLE IF NOT EXISTS penanda(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, perangkat TEXT, teks TEXT)""")
     c.commit()
     return c
 
@@ -28,22 +34,33 @@ conn = _buka()
 
 def simpan(ts, perangkat, r, status):
     with db_lock:
-        conn.execute("INSERT INTO readings VALUES (?,?,?,?,?,?,?,?,?)",
+        conn.execute("INSERT INTO readings (ts,perangkat,v,i,p,e,f,pf,status,p_mentah) "
+                     "VALUES (?,?,?,?,?,?,?,?,?,?)",
                      (ts, perangkat, r.get("v"), r.get("i"), r.get("p"),
-                      r.get("e"), r.get("f"), r.get("pf"), status))
+                      r.get("e"), r.get("f"), r.get("pf"), status,
+                      r.get("p_mentah", r.get("p"))))
         conn.commit()
 
 
-def riwayat(menit, perangkat=None):
-    """Semua sampel dalam `menit` terakhir (tidak dikurangi), untuk grafik."""
-    q = "SELECT ts,v,i,p,e,status FROM readings WHERE ts>=?"
-    args = [time.time() - menit * 60]
+def riwayat(menit, perangkat=None, terakhir=False):
+    """Semua sampel dalam `menit` terakhir (tidak dikurangi), untuk grafik.
+    terakhir=True: `menit` terakhir dihitung dari sampel terakhir perangkat itu
+    (dipakai fitur Bandingkan, karena perangkat lain diukur di waktu lain)."""
+    akhir = time.time()
+    if terakhir and perangkat:
+        with db_lock:
+            row = conn.execute("SELECT MAX(ts) FROM readings WHERE perangkat=?", [perangkat]).fetchone()
+        if not row or row[0] is None:
+            return []
+        akhir = row[0]
+    q = "SELECT ts,v,i,p,e,status,p_mentah FROM readings WHERE ts>=? AND ts<=?"
+    args = [akhir - menit * 60, akhir + 1]
     if perangkat:
         q += " AND perangkat=?"
         args.append(perangkat)
     with db_lock:
         rows = conn.execute(q + " ORDER BY ts", args).fetchall()
-    keys = ["ts", "v", "i", "p", "e", "status"]
+    keys = ["ts", "v", "i", "p", "e", "status", "p_mentah"]
     return [dict(zip(keys, r)) for r in rows]
 
 
@@ -69,9 +86,31 @@ def ringkasan(menit, tarif_kwh):
 
 def semua_csv():
     with db_lock:
-        rows = conn.execute("SELECT * FROM readings ORDER BY ts").fetchall()
-    lines = ["waktu,perangkat,tegangan_v,arus_a,daya_w,energi_kwh,frekuensi_hz,pf,status"]
+        rows = conn.execute("SELECT ts,perangkat,v,i,p,e,f,pf,status,p_mentah FROM readings ORDER BY ts").fetchall()
+    lines = ["waktu,perangkat,tegangan_v,arus_a,daya_w,energi_kwh,frekuensi_hz,pf,status,daya_mentah_sensor_w"]
     for r in rows:
         waktu = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r[0]))
         lines.append(",".join([waktu] + ["" if x is None else str(x) for x in r[1:]]))
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------ penanda kejadian
+def tambah_penanda(ts, perangkat, teks):
+    with db_lock:
+        cur = conn.execute("INSERT INTO penanda(ts,perangkat,teks) VALUES (?,?,?)", (ts, perangkat, teks))
+        conn.commit()
+        return cur.lastrowid
+
+
+def daftar_penanda(menit, perangkat):
+    with db_lock:
+        rows = conn.execute("SELECT id,ts,teks FROM penanda WHERE perangkat=? AND ts>=? ORDER BY ts",
+                            [perangkat, time.time() - menit * 60]).fetchall()
+    return [{"id": r[0], "ts": r[1], "teks": r[2]} for r in rows]
+
+
+def hapus_penanda(pid):
+    with db_lock:
+        n = conn.execute("DELETE FROM penanda WHERE id=?", [pid]).rowcount
+        conn.commit()
+    return n > 0

@@ -8,7 +8,7 @@ Dari jendela itu dihitung:
 Lalu dibandingkan dengan ambang profil perangkat:
   level < mati                     -> MATI
   level < standby                  -> STANDBY
-  level < idle dan fluk kecil      -> IDLE
+  level < idle dan fluk kecil      -> IDLE   (kecil = < 15% level, minimal 1 W)
   selain itu                       -> AKTIF
 """
 import statistics
@@ -17,6 +17,10 @@ from collections import deque
 
 from . import database
 from .pengaturan import config, cfg_lock
+
+# Naik-turun di bawah 1 W dianggap wajar (resolusi PZEM 0,1 W + riak adaptor),
+# jadi tidak membuat status jadi AKTIF saat daya kecil.
+FLUK_MIN = 1.0
 
 jendela = deque()
 # data terakhir yang dibaca website lewat /api/latest
@@ -35,7 +39,7 @@ def classify(samples, prof):
         status = "MATI"
     elif level < prof["standby"]:
         status = "STANDBY"
-    elif level < prof["idle"] and fluk < 0.15 * max(level, 1):
+    elif level < prof["idle"] and fluk < max(0.15 * level, FLUK_MIN):
         status = "IDLE"
     else:
         status = "AKTIF"

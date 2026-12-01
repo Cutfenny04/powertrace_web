@@ -7,123 +7,218 @@
 <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-<header>
-  <h1>POWER<span>TRACE</span></h1>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><h1>POWER<span>TRACE</span></h1></div>
   <div class="bar">
-    <span class="pill" id="sumber"><span class="dot" id="sumberDot"></span><span id="sumberTxt">Menghubungkan…</span></span>
+    <span class="sumber" id="sumber"><span class="dot" id="sumberDot"></span><span id="sumberTxt">Menghubungkan…</span></span>
     <select id="rentang" aria-label="Rentang grafik">
       <option value="2">2 menit</option><option value="5" selected>5 menit</option><option value="10">10 menit</option>
       <option value="60">1 jam</option><option value="1440">24 jam</option>
     </select>
-    <button onclick="location.href='/api/export.csv'">Unduh CSV</button>
-    <button id="tema" title="Ganti tema terang/gelap">Tema</button>
+    <button class="btn-top" id="btnCsv">Unduh CSV</button>
+    <button class="btn-top" id="btnPresentasi">Presentasi</button>
+    <button class="btn-top" id="tema" title="Ganti tema terang/gelap">Tema</button>
   </div>
 </header>
 
 <main>
+  <!-- 1. perangkat -->
   <section>
-    <div class="chartHead" style="margin-bottom:8px"><h2>Perangkat yang diukur</h2><span class="note">Pilih perangkat yang sedang dicolok ke POWERTRACE.</span></div>
+    <div class="secHead"><h2>Perangkat yang diukur</h2><span class="note">Pilih perangkat yang sedang dicolok ke POWERTRACE.</span></div>
     <div class="devs" id="devs"></div>
   </section>
 
-  <section class="card hero">
-    <div>
-      <div class="label">Kondisi <b id="nama" style="text-transform:capitalize">-</b> saat ini</div>
+  <!-- 2. status + angka -->
+  <section class="panel live">
+    <div class="statusBox">
+      <div class="label">Kondisi <b id="nama" class="cap">-</b> saat ini</div>
       <div class="status" id="status">-</div>
       <div class="meaning" id="arti">-</div>
       <div class="note" id="basis">-</div>
+      <div class="note dim" id="updated">-</div>
     </div>
-    <div class="note" id="updated" style="text-align:right">-</div>
+    <div class="readings">
+      <div class="rd"><div class="label">Tegangan</div><div class="num"><span id="v">-</span><small>V</small></div></div>
+      <div class="rd"><div class="label">Arus</div><div class="num"><span id="i">-</span><small>A</small></div></div>
+      <div class="rd main"><div class="label">Daya <span class="dim">(sama dengan LCD)</span></div><div class="num"><span id="pMentah">-</span><small>W</small></div><div class="note" id="pBersih"></div></div>
+      <div class="rd"><div class="label">Energi PZEM</div><div class="num"><span id="e">-</span><small>kWh</small></div></div>
+      <div class="rd"><div class="label">Faktor daya</div><div class="num"><span id="pf">-</span></div></div>
+    </div>
   </section>
 
-  <section class="grid">
-    <div class="card"><div class="label">Tegangan</div><div class="val" id="v">-<span class="unit"> V</span></div></div>
-    <div class="card"><div class="label">Arus</div><div class="val" id="i">-<span class="unit"> A</span></div></div>
-    <div class="card"><div class="label">Daya</div><div class="val" id="p">-<span class="unit"> W</span></div></div>
-    <div class="card"><div class="label">Energi (counter PZEM)</div><div class="val" id="e">-<span class="unit"> kWh</span></div></div>
-    <div class="card"><div class="label">Faktor daya</div><div class="val" id="pf">-</div></div>
-  </section>
-
-  <section class="card">
-    <div class="chartHead">
+  <!-- 3. grafik -->
+  <section class="panel">
+    <div class="secHead">
       <div><h2>Daya setiap detik</h2><div class="note" id="info">-</div></div>
-      <div class="note">Arahkan kursor ke grafik untuk melihat tiap sampel.</div>
+      <span class="badge" id="badgeLive">LIVE</span>
     </div>
-    <div class="chartWrap"><canvas id="chart"></canvas></div>
-    <div class="note" style="margin-top:8px"><b>Cara membaca:</b> setiap titik adalah satu sampel PZEM (±1 detik). Warna latar menunjukkan kondisi perangkat.
-      Garis putus-putus adalah ambang daya untuk perangkat ini. Kondisi ditentukan dari pola beberapa detik terakhir, jadi warna latar berganti sedikit setelah daya berubah.</div>
+    <div class="toolbar" role="toolbar" aria-label="Alat grafik">
+      <div class="seg" role="group" aria-label="Fungsi seret">
+        <button id="modePilih" class="on" aria-pressed="true" title="Seret di grafik untuk memilih rentang waktu">Pilih rentang</button>
+        <button id="modeGeser" aria-pressed="false" title="Seret di grafik untuk menggeser">Geser</button>
+      </div>
+      <div class="seg" role="group" aria-label="Zoom">
+        <button id="zoomIn" title="Perbesar">+</button>
+        <button id="zoomOut" title="Perkecil">−</button>
+        <button id="zoomReset" title="Kembali ke tampilan live">Live</button>
+      </div>
+      <button id="btnJeda" aria-pressed="false">Jeda</button>
+      <form class="tandai" id="formTandai">
+        <input id="teksTandai" maxlength="60" placeholder="Penanda, mis. kecepatan 2" aria-label="Teks penanda">
+        <button class="primary" id="btnTandai">Tandai sekarang</button>
+      </form>
+    </div>
+    <div class="chartWrap" id="chartWrap"><canvas id="chart"></canvas></div>
+    <div class="hint">Seret untuk memilih rentang · klik pita warna untuk ringkasan satu kondisi · Ctrl + scroll atau cubit untuk zoom</div>
+
+    <div class="pilihan" id="pilihan" hidden>
+      <div class="pilihanHead"><b id="pilihanJudul">Rentang dipilih</b><span class="note" id="pilihanWaktu"></span></div>
+      <div class="stats" id="pilihanStats"></div>
+      <div class="actions">
+        <button id="pilihZoom">Perbesar ke sini</button>
+        <button id="pilihSalin">Salin angka</button>
+        <button id="pilihSimulasi">Pakai di simulasi biaya</button>
+        <button class="ghost" id="pilihHapus">Hapus pilihan</button>
+      </div>
+    </div>
     <div class="legend" id="legend"></div>
   </section>
 
-  <section class="three">
-    <div class="card">
-      <h2>Profil &amp; ambang</h2>
-      <div class="note" id="profilInfo">-</div>
-      <table id="ambangTbl" style="margin-top:8px"></table>
-      <div class="ref note" id="ref">-</div>
-      <div class="actions">
-        <button class="primary" onclick="bukaKalibrasi()">Kalibrasi</button>
-        <button onclick="bukaAmbang()">Ubah ambang</button>
-        <button class="ghost" onclick="resetAmbang()">Pakai ambang bawaan</button>
-        <button class="ghost danger" onclick="hapusPerangkat()">Hapus</button>
+  <!-- 4. riwayat + simulasi -->
+  <section class="two">
+    <div class="panel">
+      <div class="secHead"><h2>Riwayat kejadian</h2><span class="note">Klik untuk melompat ke detiknya</span></div>
+      <ol class="events" id="events"></ol>
+    </div>
+    <div class="panel">
+      <div class="secHead"><h2>Simulasi biaya</h2><span class="note" id="simTarif">-</span></div>
+      <div class="simSrc" role="radiogroup" aria-label="Sumber daya">
+        <label><input type="radio" name="simSrc" value="grafik" checked> Rata-rata grafik</label>
+        <label><input type="radio" name="simSrc" value="pilihan"> Rentang dipilih</label>
+        <label><input type="radio" name="simSrc" value="manual"> Isi sendiri</label>
+      </div>
+      <div class="simDaya"><span class="label">Daya yang dipakai</span>
+        <span class="num sm"><input id="simW" type="number" min="0" step="0.1" aria-label="Daya (W)"><small>W</small></span></div>
+      <label class="slider"><span><span class="label">Dipakai per hari</span><b id="simJamTxt">8 jam</b></span>
+        <input id="simJam" type="range" min="0.5" max="24" step="0.5" value="8"></label>
+      <label class="slider"><span><span class="label">Hari per bulan</span><b id="simHariTxt">30 hari</b></span>
+        <input id="simHari" type="range" min="1" max="31" step="1" value="30"></label>
+      <div class="simOut">
+        <div><span class="label">Energi per bulan</span><b id="simKwh">-</b></div>
+        <div><span class="label">Biaya per bulan</span><b id="simBulan" class="gold">-</b></div>
+        <div><span class="label">Biaya per tahun</span><b id="simTahun">-</b></div>
       </div>
     </div>
-    <div class="card">
+  </section>
+
+  <!-- 5. bandingkan -->
+  <section class="panel">
+    <div class="secHead">
+      <div><h2>Bandingkan</h2><div class="note">Data terakhir tiap perangkat, disejajarkan dari detik ke-0.</div></div>
+      <div class="cmpCtl">
+        <select id="cmpA" aria-label="Perangkat A"></select>
+        <span class="vs">vs</span>
+        <select id="cmpB" aria-label="Perangkat B"></select>
+        <select id="cmpMenit" aria-label="Lama data"><option value="2">2 menit</option><option value="5" selected>5 menit</option><option value="10">10 menit</option></select>
+      </div>
+    </div>
+    <div class="chartWrap sm"><canvas id="chartCmp"></canvas></div>
+    <div class="tblWrap"><table class="tbl" id="cmpTbl"></table></div>
+  </section>
+
+  <!-- 6. profil, durasi, biaya -->
+  <section class="three">
+    <div class="panel">
+      <h2>Profil &amp; ambang</h2>
+      <div class="note" id="profilInfo">-</div>
+      <table class="tbl" id="ambangTbl"></table>
+      <div class="ref note" id="ref">-</div>
+      <div class="actions">
+        <button class="primary" id="btnKal">Kalibrasi</button>
+        <button id="btnAmbang">Ubah ambang</button>
+        <button class="ghost" id="btnReset">Pakai ambang bawaan</button>
+        <button class="ghost danger" id="btnHapus">Hapus</button>
+      </div>
+    </div>
+    <div class="panel">
       <h2>Lama tiap kondisi</h2>
       <div class="note" id="durInfo">-</div>
       <div class="stackbar" id="durBar"></div>
-      <table id="durTbl"></table>
+      <table class="tbl" id="durTbl"></table>
     </div>
-    <div class="card">
-      <h2>Energi &amp; biaya (24 jam)</h2>
-      <label class="note" for="golongan">Golongan tarif PLN</label>
-      <select id="golongan" style="width:100%;margin:4px 0 10px"></select>
-      <table id="biayaTbl"></table>
+    <div class="panel">
+      <h2>Energi &amp; biaya 24 jam</h2>
+      <label class="label" for="golongan">Golongan tarif PLN</label>
+      <select id="golongan" class="full"></select>
+      <table class="tbl" id="biayaTbl"></table>
       <p class="note">Biaya = energi (kWh) × tarif. Tarif triwulan IV 2025.</p>
     </div>
   </section>
 </main>
 
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- mode presentasi -->
+<div class="presentasi" id="presentasi" hidden>
+  <button class="tutup" id="tutupPresentasi" aria-label="Tutup mode presentasi">Tutup (Esc)</button>
+  <div class="pWrap">
+    <div class="pBrand">POWER<span>TRACE</span></div>
+    <div class="pNama cap" id="pNama">-</div>
+    <div class="pStatus" id="pStatus">-</div>
+    <div class="pArti" id="pArti">-</div>
+    <div class="pDaya"><span id="pDaya">-</span><small>W</small></div>
+    <div class="pRow">
+      <div><span>Tegangan</span><b id="pV">-</b></div>
+      <div><span>Arus</span><b id="pI">-</b></div>
+      <div><span>Faktor daya</span><b id="pPf">-</b></div>
+      <div><span>Energi</span><b id="pE">-</b></div>
+    </div>
+    <canvas id="pSpark" height="140"></canvas>
+  </div>
+</div>
+
 <!-- tambah perangkat -->
-<dialog id="dlgTambah"><form class="dlg" method="dialog" onsubmit="return false">
-  <header><h2>Tambah perangkat</h2><p class="note" style="margin:4px 0 0">Pilih jenisnya supaya ambang awal langsung terisi dari data referensi.</p></header>
-  <label class="note" for="namaBaru">Nama perangkat</label>
-  <input id="namaBaru" placeholder="mis. laptop fenny, kipas lab, tv kelas" maxlength="30">
+<dialog id="dlgTambah"><form class="dlg" method="dialog" id="formTambah">
+  <header><h2>Tambah perangkat</h2><p class="note">Pilih jenisnya supaya ambang awal langsung terisi dari data referensi.</p></header>
+  <label class="label" for="namaBaru">Nama perangkat</label>
+  <input id="namaBaru" placeholder="mis. kipas lab, iphone 13, tv kelas" maxlength="30">
   <div class="presets" id="presets"></div>
   <div class="ref note" id="presetInfo">-</div>
   <div class="err" id="errTambah"></div>
-  <div class="actions" style="justify-content:flex-end"><button value="cancel" onclick="dlgTambah.close()">Batal</button><button class="primary" onclick="simpanTambah()">Tambah &amp; pilih</button></div>
+  <div class="actions end"><button type="button" id="batalTambah">Batal</button><button class="primary" id="simpanTambah">Tambah &amp; pilih</button></div>
 </form></dialog>
 
 <!-- kalibrasi -->
-<dialog id="dlgKal"><form class="dlg" method="dialog" onsubmit="return false">
-  <header><h2>Kalibrasi <span id="kalNama" style="text-transform:capitalize"></span></h2>
-    <p class="note" style="margin:4px 0 0">Buat perangkat berada di tiap kondisi, lalu tekan <b>Rekam</b>. Alat merekam 15 detik dan mengambil daya tengahnya. Ambang baru = titik tengah antara dua kondisi yang bersebelahan. Kondisi yang tidak ada di perangkat ini boleh dilewati.</p></header>
-  <div class="steps" id="steps"></div>
-  <div class="ref note" id="kalHasil">Belum ada kondisi yang direkam.</div>
+<dialog id="dlgKal"><div class="dlg">
+  <header><h2>Kalibrasi <span id="kalNama" class="cap"></span></h2><div class="kalDots" id="kalDots"></div></header>
+  <div class="kalBody" id="kalBody"></div>
   <div class="err" id="errKal"></div>
-  <div class="actions" style="justify-content:flex-end"><button value="cancel" onclick="tutupKal()">Tutup</button><button class="primary" onclick="simpanKal()">Simpan ambang</button></div>
-</form></dialog>
+  <div class="actions end" id="kalAksi"></div>
+</div></dialog>
 
 <!-- ubah ambang -->
-<dialog id="dlgAmbang"><form class="dlg" method="dialog" onsubmit="return false">
-  <header><h2>Ubah ambang</h2><p class="note" style="margin:4px 0 0">Daya di bawah ambang MATI → MATI, di bawah ambang STANDBY → STANDBY, di bawah ambang IDLE (dan stabil) → IDLE, selain itu AKTIF. Samakan dua ambang untuk melewati satu kondisi.</p></header>
-  <div class="row">
-    <label>Ambang MATI (W)<input id="aMati" type="number" step="0.01" min="0"></label>
-    <label>Ambang STANDBY (W)<input id="aStandby" type="number" step="0.01" min="0"></label>
-    <label>Ambang IDLE (W)<input id="aIdle" type="number" step="0.01" min="0"></label>
+<dialog id="dlgAmbang"><form class="dlg" method="dialog" id="formAmbang">
+  <header><h2>Ubah ambang</h2><p class="note">Di bawah ambang MATI → MATI, di bawah ambang STANDBY → STANDBY, di bawah ambang IDLE (dan stabil) → IDLE, selain itu AKTIF. Samakan dua ambang untuk melewati satu kondisi.</p></header>
+  <div class="row3">
+    <label><span class="label">Ambang MATI (W)</span><input id="aMati" type="number" step="0.01" min="0"></label>
+    <label><span class="label">Ambang STANDBY (W)</span><input id="aStandby" type="number" step="0.01" min="0"></label>
+    <label><span class="label">Ambang IDLE (W)</span><input id="aIdle" type="number" step="0.01" min="0"></label>
   </div>
   <div class="err" id="errAmbang"></div>
-  <div class="actions" style="justify-content:flex-end"><button value="cancel" onclick="dlgAmbang.close()">Batal</button><button class="primary" onclick="simpanAmbang()">Simpan</button></div>
+  <div class="actions end"><button type="button" id="batalAmbang">Batal</button><button class="primary">Simpan</button></div>
 </form></dialog>
 
-<!-- Urutan penting: Chart.js -> util -> ikon -> grafik -> tampilan -> dialog -> app -->
-<script src="/static/chart.umd.js"></script>  <!-- Chart.js 4.4.1 lokal, jalan tanpa internet -->
+<!-- Urutan penting: library -> util -> ikon -> grafik -> tampilan -> analisis -> dialog -> presentasi -> app -->
+<script src="/static/vendor/chart.umd.js"></script>          <!-- Chart.js 4.4.1 -->
+<script src="/static/vendor/hammer.min.js"></script>         <!-- Hammer.js 2.0.8: cubit/geser di layar sentuh -->
+<script src="/static/vendor/chartjs-plugin-zoom.min.js"></script> <!-- zoom & geser grafik 2.0.1 -->
 <script src="/static/js/util.js"></script>
 <script src="/static/js/ikon.js"></script>
 <script src="/static/js/grafik.js"></script>
 <script src="/static/js/tampilan.js"></script>
+<script src="/static/js/analisis.js"></script>
 <script src="/static/js/dialog.js"></script>
+<script src="/static/js/presentasi.js"></script>
 <script src="/static/js/app.js"></script>
 </body>
 </html>

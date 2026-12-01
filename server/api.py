@@ -13,7 +13,12 @@ POST   /api/kalibrasi        hitung ambang dari hasil rekam
 POST   /api/golongan         ganti golongan tarif
 POST   /api/reset-energi     reset counter energi PZEM
 GET    /api/export.csv       unduh semua data
+GET    /api/penanda          penanda kejadian di grafik
+POST   /api/penanda          tambah penanda {teks, ts?}
+DELETE /api/penanda/<id>     hapus penanda
 """
+import time
+
 from flask import Flask, jsonify, request, send_from_directory
 
 from . import database, sumber_data
@@ -43,7 +48,8 @@ def api_latest():
 @app.get("/api/history")
 def api_history():
     menit = float(request.args.get("menit", 5))
-    return jsonify(database.riwayat(menit, request.args.get("perangkat")))
+    terakhir = request.args.get("terakhir") == "1"
+    return jsonify(database.riwayat(menit, request.args.get("perangkat"), terakhir))
 
 
 @app.get("/api/summary")
@@ -70,6 +76,37 @@ def get_config():
 def export_csv():
     return app.response_class(database.semua_csv(), mimetype="text/csv",
                               headers={"Content-Disposition": "attachment; filename=powertrace.csv"})
+
+
+# ------------------------------------------------------------ penanda kejadian
+@app.get("/api/penanda")
+def get_penanda():
+    menit = float(request.args.get("menit", 60))
+    with cfg_lock:
+        perangkat = request.args.get("perangkat") or config["perangkat_aktif"]
+    return jsonify(database.daftar_penanda(menit, perangkat))
+
+
+@app.post("/api/penanda")
+def post_penanda():
+    """{teks, ts?} -> penanda untuk perangkat aktif. ts kosong = sekarang."""
+    b = request.json or {}
+    teks = str(b.get("teks", "")).strip()[:60]
+    if not teks:
+        return gagal("Tulis keterangan penandanya dulu")
+    try:
+        ts = float(b.get("ts") or time.time())
+    except (TypeError, ValueError):
+        return gagal("Waktu penanda tidak valid")
+    with cfg_lock:
+        perangkat = config["perangkat_aktif"]
+    pid = database.tambah_penanda(ts, perangkat, teks)
+    return jsonify(ok=True, id=pid)
+
+
+@app.delete("/api/penanda/<int:pid>")
+def delete_penanda(pid):
+    return jsonify(ok=True) if database.hapus_penanda(pid) else gagal("Penanda tidak ditemukan", 404)
 
 
 # ------------------------------------------------------------ perangkat
