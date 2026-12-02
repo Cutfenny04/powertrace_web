@@ -46,9 +46,10 @@ def classify(samples, prof):
     return status, level, fluk
 
 
-def handle_reading(r):
-    """Dipanggil sumber_data.py tiap ada sampel baru (dict v, i, p, e, f, pf)."""
-    now = time.time()
+def handle_reading(r, ts=None):
+    """Dipanggil tiap ada sampel baru (dict v, i, p, e, f, pf).
+    ts: waktu sampel dari laptop pengirim (mode hosting); kosong = sekarang."""
+    now = float(ts) if ts else time.time()
     r["ts"] = now
     with cfg_lock:
         nama = config["perangkat_aktif"]

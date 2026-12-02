@@ -39,7 +39,8 @@ async function latest(){
   $('basis').textContent=last.p_level!=null?`Dari pola ${cfg?.window_detik??5} detik terakhir: daya tengah ${fmt(last.p_level,2)} W, naik-turun ${fmt(last.p_fluk,2)} W.`:'';
   $('updated').textContent=last.ts?'Update terakhir '+jam(last.ts):'Belum ada data';
   const ok=last.ts&&Date.now()/1000-last.ts<5&&!/TERPUTUS/.test(last.status);
-  $('sumberDot').style.background=ok?css('--aktif'):css('--err');$('sumberTxt').textContent=last.sumber||'-';
+  $('sumberDot').style.background=ok?css('--aktif'):css('--err');
+  $('sumberTxt').textContent=ok||!last.ts?(last.sumber||'-'):`Alat tidak mengirim data sejak ${jam(last.ts)}`;
   const on=document.querySelector('.dev.on .st');if(on&&KONDISI.includes(last.status))on.innerHTML=chip(last.status);
 
   // perubahan status: kartu berdenyut + notifikasi

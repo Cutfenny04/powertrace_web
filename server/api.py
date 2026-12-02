@@ -2,6 +2,9 @@
 api.py — ALAMAT WEBSITE (Flask)
 -------------------------------
 GET    /                     halaman dashboard
+GET    /api/sesi             perlu kata sandi? sudah masuk?
+POST   /api/masuk            masuk sebagai pengelola {sandi}
+POST   /api/keluar           keluar
 GET    /api/latest           data sampel terakhir + status
 GET    /api/history          semua sampel N menit terakhir (untuk grafik)
 GET    /api/summary          energi, biaya, lama tiap kondisi
@@ -13,25 +16,83 @@ POST   /api/kalibrasi        hitung ambang dari hasil rekam
 POST   /api/golongan         ganti golongan tarif
 POST   /api/reset-energi     reset counter energi PZEM
 GET    /api/export.csv       unduh semua data
+POST   /api/kirim            (mode hosting) laptop mengirim sampel, perlu token
 GET    /api/penanda          penanda kejadian di grafik
 POST   /api/penanda          tambah penanda {teks, ts?}
 DELETE /api/penanda/<id>     hapus penanda
 """
+import hmac
+import os
 import time
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory, session
 
 from . import database, sumber_data
 from .data_perangkat import PRESETS, GOLONGAN
-from .klasifikasi import latest, jendela
+from .klasifikasi import latest, jendela, handle_reading
 from .pengaturan import (BASE, config, cfg_lock, save_config, tarif,
                          tebak_jenis, profil_publik)
 
 app = Flask(__name__, static_folder=str(BASE / "static"))
+app.secret_key = os.urandom(24)          # kunci sesi baru tiap server dijalankan
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# ---- kata sandi pengelola (dipakai saat web dibuka lewat link publik)
+# Tanpa sandi: semua tombol bebas dipakai (seperti biasa di laptop sendiri).
+# Dengan sandi: siapa saja bisa MELIHAT, tapi tombol yang mengubah data
+# (tambah/hapus perangkat, kalibrasi, ambang, penanda, tarif, reset) perlu masuk dulu.
+SANDI = None
+TOKEN = os.environ.get("POWERTRACE_TOKEN") or None   # kunci laptop pengirim (mode hosting)
+_gagal = {}                              # ip -> [jumlah gagal, waktu terakhir]
+_perintah = []                           # perintah untuk Arduino yang dititipkan ke laptop pengirim
+
+
+def atur_sandi(sandi):
+    global SANDI
+    SANDI = sandi or None
+
+
+def _ip():
+    return request.headers.get("CF-Connecting-IP") or request.remote_addr or "-"
+
+
+@app.before_request
+def jaga_tombol_pengubah():
+    if SANDI and request.method in ("POST", "DELETE") and request.path.startswith("/api/") \
+            and request.path not in ("/api/masuk", "/api/keluar", "/api/kirim") and not session.get("pengelola"):
+        return gagal("Masuk sebagai pengelola dulu", 401)
 
 
 def gagal(pesan, kode=400):
     return jsonify(ok=False, pesan=pesan), kode
+
+
+# ------------------------------------------------------------ masuk / keluar
+@app.get("/api/sesi")
+def sesi():
+    return jsonify(perlu_sandi=bool(SANDI), pengelola=bool(session.get("pengelola")) or not SANDI)
+
+
+@app.post("/api/masuk")
+def masuk():
+    if not SANDI:
+        return jsonify(ok=True)
+    n, t = _gagal.get(_ip(), [0, 0])
+    if n >= 5 and time.time() - t < 60:
+        return gagal("Terlalu banyak percobaan. Tunggu 1 menit.", 429)
+    if hmac.compare_digest(str((request.json or {}).get("sandi", "")).encode(), SANDI.encode()):
+        _gagal.pop(_ip(), None)
+        session["pengelola"] = True
+        return jsonify(ok=True)
+    _gagal[_ip()] = [n + 1, time.time()]
+    time.sleep(1)                        # memperlambat tebak-tebakan
+    return gagal("Kata sandi salah", 401)
+
+
+@app.post("/api/keluar")
+def keluar():
+    session.pop("pengelola", None)
+    return jsonify(ok=True)
 
 
 # ------------------------------------------------------------ baca data
@@ -220,4 +281,29 @@ def reset_energi():
     if sumber_data.serial_port:
         sumber_data.serial_port.write(b"RESET\n")
         return jsonify(ok=True)
+    if TOKEN:                            # mode hosting: dititipkan ke laptop pengirim
+        _perintah.append("RESET")
+        return jsonify(ok=True, pesan="Perintah reset dikirim saat laptop mengirim data berikutnya")
     return gagal("Mode demo / Arduino tidak terhubung")
+
+
+# ------------------------------------------------------------ mode hosting
+@app.post("/api/kirim")
+def kirim():
+    """Laptop (kirim_ke_hosting.py) mengirim satu atau beberapa sampel:
+    {"sampel": [{"ts":..., "v":..., "i":..., "p":..., "e":..., "f":..., "pf":...}, ...]}
+    Jawaban: status terakhir (untuk LCD) + perintah untuk Arduino (mis. RESET)."""
+    if not TOKEN:
+        return gagal("Server ini tidak menerima kiriman (POWERTRACE_TOKEN belum diisi)", 403)
+    if not hmac.compare_digest(request.headers.get("X-Token", "").encode(), TOKEN.encode()):
+        return gagal("Token salah", 403)
+    sampel = (request.json or {}).get("sampel") or []
+    for r in sorted(sampel[-600:], key=lambda x: x.get("ts", 0)):
+        if "p" not in r:
+            continue
+        ts = r.pop("ts", None)
+        handle_reading(sumber_data.buang_noise(r), ts)
+    latest["sumber"] = "Hosting · data dari laptop pengirim"
+    perintah = list(_perintah)
+    _perintah.clear()
+    return jsonify(ok=True, status=latest.get("status"), perintah=perintah)

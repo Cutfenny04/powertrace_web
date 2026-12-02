@@ -16,11 +16,13 @@ Install : pip install flask pyserial
 Jalankan: python powertrace.py --port COM8      (Windows, dengan alat)
           python powertrace.py --demo           (tanpa alat)
 Buka    : http://localhost:8080
+Hosting : wsgi.py (di hosting) + jalankan_online.bat (di laptop), lihat README.md
 """
 import argparse
+import os
 import threading
 
-from server.api import app
+from server.api import app, atur_sandi
 from server.sumber_data import serial_loop, demo_loop
 
 
@@ -30,7 +32,12 @@ def main():
     ap.add_argument("--baud", type=int, default=9600)
     ap.add_argument("--demo", action="store_true", help="Data simulasi tanpa hardware")
     ap.add_argument("--web", type=int, default=8080, help="Port website (default 8080)")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="127.0.0.1 = hanya laptop ini (juga untuk Cloudflare Tunnel); 0.0.0.0 = bisa dibuka dari WiFi yang sama")
+    ap.add_argument("--sandi", default=os.environ.get("POWERTRACE_SANDI"),
+                    help="Kata sandi pengelola untuk tombol pengubah data (atau isi variabel POWERTRACE_SANDI)")
     a = ap.parse_args()
+    atur_sandi(a.sandi)
 
     if a.demo:
         threading.Thread(target=demo_loop, daemon=True).start()
@@ -40,7 +47,8 @@ def main():
         ap.error("isi --port COMx atau pakai --demo")
 
     print(f"Dashboard: http://localhost:{a.web}")
-    app.run(host="127.0.0.1", port=a.web, debug=False)
+    print("Kata sandi pengelola: " + ("AKTIF" if a.sandi else "tidak dipakai (semua tombol bebas)"))
+    app.run(host=a.host, port=a.web, debug=False)
 
 
 if __name__ == "__main__":

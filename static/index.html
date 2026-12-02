@@ -17,6 +17,7 @@
     </select>
     <button class="btn-top" id="btnCsv">Unduh CSV</button>
     <button class="btn-top" id="btnPresentasi">Presentasi</button>
+    <button class="btn-top" id="btnMasuk" hidden>Masuk pengelola</button>
     <button class="btn-top" id="tema" title="Ganti tema terang/gelap">Tema</button>
   </div>
 </header>
@@ -195,6 +196,15 @@
   <div class="err" id="errKal"></div>
   <div class="actions end" id="kalAksi"></div>
 </div></dialog>
+
+<!-- masuk pengelola -->
+<dialog id="dlgMasuk"><form class="dlg" id="formMasuk">
+  <header><h2>Masuk sebagai pengelola</h2><p class="note">Melihat data bebas untuk semua orang. Mengubah perangkat, ambang, kalibrasi, penanda, dan tarif perlu kata sandi.</p></header>
+  <label class="label" for="sandi">Kata sandi</label>
+  <input id="sandi" type="password" autocomplete="current-password">
+  <div class="err" id="errMasuk"></div>
+  <div class="actions end"><button type="button" id="batalMasuk">Batal</button><button class="primary">Masuk</button></div>
+</form></dialog>
 
 <!-- ubah ambang -->
 <dialog id="dlgAmbang"><form class="dlg" method="dialog" id="formAmbang">

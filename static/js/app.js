@@ -40,7 +40,11 @@ $('formAmbang').onsubmit=simpanAmbang;$('batalAmbang').onclick=()=>$('dlgAmbang'
 $('dlgKal').addEventListener('cancel',()=>clearInterval(kal.timer));
 $('golongan').onchange=async e=>{await post('/api/golongan',{golongan:+e.target.value});await loadConfig();summary();hitungSimulasi();ambilBanding()};
 
+// ---- masuk pengelola
+$('formMasuk').onsubmit=kirimMasuk;$('batalMasuk').onclick=batalMasuk;$('dlgMasuk').addEventListener('cancel',batalMasuk);
+$('btnMasuk').onclick=async()=>{if(sesi.pengelola){await fetch('/api/keluar',{method:'POST'});await cekSesi();toast('Keluar dari mode pengelola.')}else if(await mintaMasuk()){}};
+
 // ---- mulai
-aturMode('pilih');
+aturMode('pilih');cekSesi();
 loadConfig().then(()=>{latest();ambilData();summary();ambilBanding()});
 setInterval(latest,1000);setInterval(ambilData,2000);setInterval(summary,10000);setInterval(ambilBanding,15000);

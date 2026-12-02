@@ -15,7 +15,28 @@ const rgba=(c,a)=>{if(!c||c[0]!=='#')return c;const n=parseInt(c.slice(1),16);re
 function durasi(s){s=Math.round(s);if(s<60)return s+' dtk';const m=Math.floor(s/60);if(m<60)return m+' mnt '+(s%60)+' dtk';return Math.floor(m/60)+' jam '+(m%60)+' mnt'}
 const dipakai=(arti,k)=>!/^\(tidak dipakai/.test(arti[k]||'');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function j(u,o){const r=await fetch(u,o);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.pesan||'Gagal');return d}
+async function j(u,o,ulang=true){
+  const r=await fetch(u,o);const d=await r.json().catch(()=>({}));
+  // 401 = perlu kata sandi pengelola: minta masuk dulu, lalu ulangi permintaan yang sama sekali
+  if(r.status===401&&ulang&&!u.startsWith('/api/masuk')){if(await mintaMasuk())return j(u,o,false)}
+  if(!r.ok)throw new Error(d.pesan||'Gagal');return d}
+
+// ---- masuk sebagai pengelola (hanya muncul bila server dijalankan dengan --sandi)
+let sesi={perlu_sandi:false,pengelola:true},_masukSelesai=null;
+async function cekSesi(){sesi=await fetch('/api/sesi').then(r=>r.json()).catch(()=>sesi);
+  const b=$('btnMasuk');b.hidden=!sesi.perlu_sandi;b.textContent=sesi.pengelola?'Keluar':'Masuk pengelola'}
+function mintaMasuk(){
+  $('sandi').value='';$('errMasuk').textContent='';$('dlgMasuk').showModal();$('sandi').focus();
+  return new Promise(res=>{_masukSelesai=res});
+}
+async function kirimMasuk(e){
+  e.preventDefault();
+  const r=await fetch('/api/masuk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sandi:$('sandi').value})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){$('errMasuk').textContent=d.pesan||'Gagal masuk';return}
+  $('dlgMasuk').close();await cekSesi();toast('Masuk sebagai pengelola.');if(_masukSelesai){_masukSelesai(true);_masukSelesai=null}
+}
+function batalMasuk(){$('dlgMasuk').close();if(_masukSelesai){_masukSelesai(false);_masukSelesai=null}}
 const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 const chip=s=>`<span class="chip" style="background:${warna(s)};color:${tinta(s)}">${esc(s)}</span>`;
 const kurangGerak=matchMedia('(prefers-reduced-motion: reduce)').matches;
