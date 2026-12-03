@@ -83,7 +83,7 @@ const chart=(typeof Chart==='undefined')?null:new Chart($('chart'),{type:'line',
         callbacks:{title:it=>'Pukul '+jam(it[0].raw.x/1000),
           label:it=>{const r=it.raw.r;const t=[`Daya: ${fmt(r.p,1)} W`];
             if(r.p_mentah!=null&&Math.abs(r.p_mentah-r.p)>=0.05)t.push(`Terbaca sensor/LCD: ${fmt(r.p_mentah,1)} W`);
-            return t.concat([`Kondisi: ${r.status}`])}}},
+            return t.concat([`Kondisi: ${r.status}`,`Hasil baca ke-${rows.indexOf(r)+1}`])}}},
       zoom:{limits:{x:{min:'original',max:'original',minRange:10000}},
         zoom:{wheel:{enabled:true,modifierKey:'ctrl'},pinch:{enabled:true},mode:'x',onZoomComplete:()=>statusLive()},
         pan:{enabled:false,mode:'x',onPanComplete:()=>statusLive()}}},

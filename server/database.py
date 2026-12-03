@@ -42,10 +42,11 @@ def simpan(ts, perangkat, r, status):
         conn.commit()
 
 
-def riwayat(menit, perangkat=None, terakhir=False):
+def riwayat(menit, perangkat=None, terakhir=False, sejak=None):
     """Semua sampel dalam `menit` terakhir (tidak dikurangi), untuk grafik.
     terakhir=True: `menit` terakhir dihitung dari sampel terakhir perangkat itu
-    (dipakai fitur Bandingkan, karena perangkat lain diukur di waktu lain)."""
+    (dipakai fitur Bandingkan, karena perangkat lain diukur di waktu lain).
+    sejak=ts: hanya sampel yang lebih baru dari ts (grafik menambah titik baru saja)."""
     akhir = time.time()
     if terakhir and perangkat:
         with db_lock:
@@ -55,6 +56,9 @@ def riwayat(menit, perangkat=None, terakhir=False):
         akhir = row[0]
     q = "SELECT ts,v,i,p,e,status,p_mentah FROM readings WHERE ts>=? AND ts<=?"
     args = [akhir - menit * 60, akhir + 1]
+    if sejak is not None:
+        q += " AND ts>?"
+        args.append(sejak)
     if perangkat:
         q += " AND perangkat=?"
         args.append(perangkat)

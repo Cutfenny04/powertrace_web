@@ -36,7 +36,7 @@ async function latest(){
   const s=$('status');s.textContent=last.status;s.style.background=warna(last.status);s.style.color=tinta(last.status);
   $('nama').textContent=last.perangkat||cfg?.perangkat_aktif||'-';
   $('arti').textContent=prof&&prof.arti[last.status]?prof.arti[last.status]:'';
-  $('basis').textContent=last.p_level!=null?`Dari pola ${cfg?.window_detik??5} detik terakhir: daya tengah ${fmt(last.p_level,2)} W, naik-turun ${fmt(last.p_fluk,2)} W.`:'';
+  $('basis').textContent=last.p_level!=null?`Dari ${cfg?.jendela_sampel??3} hasil baca terakhir: daya tengah ${fmt(last.p_level,2)} W, naik-turun ${fmt(last.p_fluk,2)} W.`:'';
   $('updated').textContent=last.ts?'Update terakhir '+jam(last.ts):'Belum ada data';
   const ok=last.ts&&Date.now()/1000-last.ts<5&&!/TERPUTUS/.test(last.status);
   $('sumberDot').style.background=ok?css('--aktif'):css('--err');
@@ -52,6 +52,23 @@ async function latest(){
   kalSampel(last);presentasiIsi();
 }
 
+// setiap hasil baca baru dari sensor langsung masuk ke grafik (dicek tiap 0,5 dtk)
+let _ambilBaru=false;
+async function ambilBaru(){
+  if(_ambilBaru||grafik.jeda||!cfg||!rows.length)return;_ambilBaru=true;
+  try{
+    const baru=await j(`/api/history?menit=${$('rentang').value}&perangkat=${encodeURIComponent(cfg.perangkat_aktif)}&sejak=${rows.at(-1).ts}`);
+    if(baru.length&&!grafik.jeda){
+      rows.push(...baru);const batas=Date.now()/1000-$('rentang').value*60;while(rows.length&&rows[0].ts<batas)rows.shift();
+      gambarGrafik();tulisInfo();
+    }
+  }catch(e){}finally{_ambilBaru=false}
+}
+function tulisInfo(){
+  const dt=rows.length>1?(rows.at(-1).ts-rows[0].ts)/(rows.length-1):0;
+  $('info').textContent=rows.length?`${rows.length.toLocaleString('id-ID')} hasil baca sensor · jarak rata-rata ${fmt(dt,2)} detik antar-baca · semua hasil baca ditampilkan`:'Belum ada data untuk perangkat ini.';
+}
+
 async function ambilData(){
   if(!cfg)return;
   const m=$('rentang').value,dev=encodeURIComponent(cfg.perangkat_aktif);
@@ -60,8 +77,7 @@ async function ambilData(){
     rows=await j(`/api/history?menit=${m}&perangkat=${dev}`).catch(()=>[]);
     gambarGrafik();
   }else if(chart)chart.draw();
-  const dt=rows.length>1?(rows.at(-1).ts-rows[0].ts)/(rows.length-1):0;
-  $('info').textContent=rows.length?`${rows.length.toLocaleString('id-ID')} sampel · 1 sampel tiap ${fmt(dt,2)} detik (≈ ${fmt(dt?1/dt:0,2)} Hz) · semua sampel ditampilkan`:'Belum ada data untuk perangkat ini.';
+  tulisInfo();
   // lama tiap kondisi
   const dur={};for(let k=1;k<rows.length;k++){const d=rows[k].ts-rows[k-1].ts;if(d>0&&d<10)dur[rows[k-1].status]=(dur[rows[k-1].status]||0)+d}
   const tot=Object.values(dur).reduce((a,b)=>a+b,0);

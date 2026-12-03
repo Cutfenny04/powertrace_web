@@ -110,7 +110,8 @@ def api_latest():
 def api_history():
     menit = float(request.args.get("menit", 5))
     terakhir = request.args.get("terakhir") == "1"
-    return jsonify(database.riwayat(menit, request.args.get("perangkat"), terakhir))
+    sejak = request.args.get("sejak", type=float)
+    return jsonify(database.riwayat(menit, request.args.get("perangkat"), terakhir, sejak))
 
 
 @app.get("/api/summary")
@@ -125,7 +126,7 @@ def get_config():
     with cfg_lock:
         return jsonify({
             "perangkat_aktif": config["perangkat_aktif"],
-            "window_detik": config["window_detik"],
+            "jendela_sampel": config["jendela_sampel"],
             "golongan": config["golongan"], "daftar_golongan": GOLONGAN, "tarif_per_kwh": tarif(),
             "profil": [profil_publik(n) for n in config["profil"]],
             "presets": [{"jenis": k, "label": v["label"], "ikon": v["ikon"], "ambang": v["ambang"],
@@ -302,6 +303,9 @@ def kirim():
         if "p" not in r:
             continue
         ts = r.pop("ts", None)
+        if r.get("ulang"):              # bukan hasil baca baru, cukup tanda alat masih hidup
+            latest["ts"] = float(ts) if ts else time.time()
+            continue
         handle_reading(sumber_data.buang_noise(r), ts)
     latest["sumber"] = "Hosting · data dari laptop pengirim"
     perintah = list(_perintah)

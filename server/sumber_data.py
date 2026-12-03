@@ -60,6 +60,11 @@ def serial_loop(port, baud):
                     continue
                 if "error" in data:
                     latest.update(status="SENSOR TIDAK MERESPON", ts=time.time())
+                elif data.get("ulang"):
+                    # Arduino masih hidup tapi PZEM belum punya angka baru: bukan hasil baca baru,
+                    # tidak digambar di grafik
+                    latest["ts"] = time.time()
+                    serial_port.write(f"S:{latest['status'][:16]}\n".encode())
                 elif "p" in data:
                     handle_reading(buang_noise(data))
                     serial_port.write(f"S:{latest['status'][:16]}\n".encode())

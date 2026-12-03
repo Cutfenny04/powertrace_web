@@ -16,7 +16,7 @@ CONFIG_PATH = BASE / "config.json"
 
 DEFAULT_CONFIG = {
     "golongan": 4,             # id di GOLONGAN (R-1 1.300–2.200 VA)
-    "window_detik": 5,         # klasifikasi dari pola 5 detik terakhir
+    "jendela_sampel": 3,       # status dihitung dari 3 hasil baca sensor terakhir
     "perangkat_aktif": "laptop",
     "profil": {
         "laptop": {"jenis": "laptop", **PRESETS["laptop"]["ambang"], "dikalibrasi": False},
@@ -72,7 +72,7 @@ def load_config():
     # --- migrasi dari versi lama ---
     if "tarif_per_kwh" in cfg:          # versi lama memakai tarif tunggal
         cfg.pop("tarif_per_kwh")
-        cfg["window_detik"] = 5
+    cfg.pop("window_detik", None)        # versi lama: jendela dalam detik, kini dalam jumlah hasil baca
     for nama, p in cfg["profil"].items():
         p.pop("sleep", None)             # ambang "sleep" sudah tidak dipakai
         if "jenis" not in p:             # profil lama: pakai ambang bawaan jenisnya

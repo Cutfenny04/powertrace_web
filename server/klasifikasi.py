@@ -1,7 +1,7 @@
 """
 klasifikasi.py — MENENTUKAN KONDISI PERANGKAT
 ---------------------------------------------
-Setiap sampel baru masuk ke `jendela` (sampel beberapa detik terakhir).
+Setiap hasil baca baru masuk ke `jendela` (3 hasil baca sensor terakhir).
 Dari jendela itu dihitung:
   level = median_low daya  -> tidak terseret lonjakan sesaat
   fluk  = median selisih antar-sampel -> tinggi saat perangkat dipakai
@@ -54,10 +54,12 @@ def handle_reading(r, ts=None):
     with cfg_lock:
         nama = config["perangkat_aktif"]
         prof = dict(config["profil"][nama])
-        lebar = config["window_detik"]
+        n = config["jendela_sampel"]
 
     jendela.append(r)
-    while jendela and now - jendela[0]["ts"] > lebar:
+    while len(jendela) > n:                      # simpan n hasil baca terakhir
+        jendela.popleft()
+    while jendela and now - jendela[0]["ts"] > 10:   # buang yang sudah basi (alat sempat putus)
         jendela.popleft()
 
     status, level, fluk = classify(list(jendela), prof)

@@ -47,4 +47,5 @@ $('btnMasuk').onclick=async()=>{if(sesi.pengelola){await fetch('/api/keluar',{me
 // ---- mulai
 aturMode('pilih');cekSesi();
 loadConfig().then(()=>{latest();ambilData();summary();ambilBanding()});
-setInterval(latest,1000);setInterval(ambilData,2000);setInterval(summary,10000);setInterval(ambilBanding,15000);
+setInterval(latest,1000);setInterval(ambilBaru,500);setInterval(ambilData,10000);   // ambilBaru: titik baru tiap hasil baca; ambilData: menyamakan penuh
+setInterval(summary,10000);setInterval(ambilBanding,15000);
