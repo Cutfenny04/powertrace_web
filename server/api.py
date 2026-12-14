@@ -298,11 +298,18 @@ def kirim():
         return gagal("Server ini tidak menerima kiriman (POWERTRACE_TOKEN belum diisi)", 403)
     if not hmac.compare_digest(request.headers.get("X-Token", "").encode(), TOKEN.encode()):
         return gagal("Token salah", 403)
-    sampel = (request.json or {}).get("sampel") or []
-    for r in sorted(sampel[-600:], key=lambda x: x.get("ts", 0)):
+    sampel = sorted(((request.json or {}).get("sampel") or [])[-600:], key=lambda x: x.get("ts", 0))
+    # Jam laptop dan jam server hosting bisa selisih beberapa detik. Sampel terakhir di paket
+    # baru saja dibaca, jadi selisihnya dipakai untuk menggeser semua waktu ke jam server
+    # (jarak antar-hasil baca tetap sama persis).
+    geser = 0.0
+    if sampel and sampel[-1].get("ts"):
+        geser = time.time() - float(sampel[-1]["ts"])
+    for r in sampel:
         if "p" not in r:
             continue
         ts = r.pop("ts", None)
+        ts = float(ts) + geser if ts else None
         if r.get("ulang"):              # bukan hasil baca baru, cukup tanda alat masih hidup
             latest["ts"] = float(ts) if ts else time.time()
             continue

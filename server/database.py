@@ -54,8 +54,11 @@ def riwayat(menit, perangkat=None, terakhir=False, sejak=None):
         if not row or row[0] is None:
             return []
         akhir = row[0]
-    q = "SELECT ts,v,i,p,e,status,p_mentah FROM readings WHERE ts>=? AND ts<=?"
-    args = [akhir - menit * 60, akhir + 1]
+    q = "SELECT ts,v,i,p,e,status,p_mentah FROM readings WHERE ts>=?"
+    args = [akhir - menit * 60]
+    if terakhir:                         # batas atas hanya untuk Bandingkan
+        q += " AND ts<=?"
+        args.append(akhir + 1)
     if sejak is not None:
         q += " AND ts>?"
         args.append(sejak)
