@@ -15,29 +15,23 @@ from .data_perangkat import PRESETS
 from .klasifikasi import handle_reading, latest
 from .pengaturan import config, cfg_lock
 
-# ---- penyaring noise PZEM saat stop kontak KOSONG
-# Hasil ukur 29 Nov 2026 (tanpa beban apa pun): PZEM kadang membaca arus
-# 0,020–0,031 A, daya 4,4–7 W, dengan PF 0,90–1,00, lalu kembali 0.
-# Beban sungguhan yang dayanya sekecil itu (adaptor tanpa laptop, laptop sleep)
-# justru ber-PF rendah: 0,09–0,77. Jadi "arus sangat kecil + PF hampir 1" = noise.
-ARUS_MIN = 0.001          # A. Di bawah ini pasti dianggap 0
-ARUS_NOISE = 0.035        # A. Arus maksimum yang masih mungkin noise
-PF_NOISE = 0.90           # PF minimum ciri noise
+from .penyaring import derau
+
 serial_port = None        # diisi saat Arduino terhubung (dipakai api.py untuk RESET)
 
 
 def buang_noise(data):
-    """Jadikan 0 bila pembacaan cocok dengan ciri noise PZEM tanpa beban."""
-    i, pf = data.get("i"), data.get("pf")
-    data["p_mentah"] = data.get("p")      # angka asli PZEM (sama dengan di LCD)
-    if i is None:
-        return data
-    # Catatan 2 Des 2026: di bawah sekitar 0,02 A PZEM membaca arus 0,000 A tapi
-    # daya kadang 0,4–0,6 W, baik dengan HP tercolok maupun charger saja.
-    # Angka itu di bawah batas ukur PZEM (tidak bisa dibedakan), jadi dianggap 0.
-    if i < ARUS_MIN or (i <= ARUS_NOISE and pf is not None and pf >= PF_NOISE):
-        if i > 0:   # tampilkan di terminal supaya bisa dicek apa yang dibuang
-            print(f"[noise dibuang] i={i} A  p={data.get('p')} W  pf={pf}")
+    """Jadikan 0 bila pembacaan dianggap derau (aturan lengkap di server/penyaring.py).
+    Angka asli PZEM tetap disimpan di p_mentah, i_mentah, pf_mentah supaya data
+    bisa dihitung ulang dengan mode penyaring lain."""
+    p, i, pf = data.get("p"), data.get("i"), data.get("pf")
+    data["p_mentah"], data["i_mentah"], data["pf_mentah"] = p, i, pf
+    with cfg_lock:
+        mode = config.get("penyaring", "baru")
+        batas = config.get("batas_derau_w", 0.7)
+    if derau(p, i, pf, mode, batas):
+        if i:   # derau ber-arus (ciri PF): tampilkan di terminal supaya bisa dicek
+            print(f"[derau dibuang, mode {mode}] i={i} A  p={p} W  pf={pf}")
         data["p"], data["pf"], data["i"] = 0.0, 0.0, 0.0
     return data
 

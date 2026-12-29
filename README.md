@@ -78,3 +78,34 @@ Web dan database ditaruh di hosting. Laptop yang tersambung ke Arduino hanya men
 Tanpa hosting (di laptop sendiri) tetap bisa seperti biasa: `python powertrace.py --port COM7`.
 Untuk dibuka dari HP di WiFi yang sama: tambah `--host 0.0.0.0 --sandi katasandi`,
 lalu buka `http://<IP-laptop>:8080`.
+
+## Penyaring derau & analisis penelitian (Januari 2027)
+
+`server/penyaring.py` punya tiga mode, dipilih lewat `config.json`:
+
+```json
+"penyaring": "baru",
+"batas_derau_w": 0.7
+```
+
+| Mode | Aturan |
+|---|---|
+| `lama` | arus terbaca 0,000 A selalu dianggap 0 W (daya standby monitor 1,3 W ikut terbuang) |
+| `baru` | arus 0,000 A dianggap 0 W **hanya** bila daya ≤ `batas_derau_w` |
+| `mati` | tanpa penyaring |
+
+Database kini juga menyimpan arus dan PF asli (`i_mentah`, `pf_mentah`), jadi satu rekaman
+bisa dihitung ulang dengan ketiga mode. CSV hasil "Unduh CSV" punya kolom baru
+`arus_mentah_a`, `pf_mentah`, dan `ts_unix`.
+
+Skrip di folder `analisis/` (dijalankan di laptop, perlu `pip install matplotlib` untuk grafik):
+
+1. **Ukur derau stopkontak kosong** (10–15 menit tanpa beban):
+   `python analisis/analisis_derau.py powertrace.csv --mulai "2027-01-05 20:00" --selesai "2027-01-05 20:15"`
+   → usulan `batas_derau_w` + `derau_stopkontak_kosong.png`
+2. **Bandingkan ketiga penyaring** pada uji terkontrol. Ketik nama status
+   (`aktif`, `idle`, `standby`, `mati`, `kosong`) di kolom penanda website setiap ganti kondisi, lalu
+   simpan `https://<akun>.pythonanywhere.com/api/penanda?menit=600&perangkat=<nama>` sebagai
+   `penanda.json` dan `https://<akun>.pythonanywhere.com/api/config` sebagai `config_hosting.json`:
+   `python analisis/bandingkan_penyaring.py powertrace.csv --config config_hosting.json --penanda penanda.json --perangkat "monitor fenny" --batas 0.7`
+   → tabel ketepatan, `hasil_penyaring.csv`, `matriks_kebingungan.png`

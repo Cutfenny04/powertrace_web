@@ -128,6 +128,7 @@ def get_config():
             "perangkat_aktif": config["perangkat_aktif"],
             "jendela_sampel": config["jendela_sampel"],
             "golongan": config["golongan"], "daftar_golongan": GOLONGAN, "tarif_per_kwh": tarif(),
+            "penyaring": config.get("penyaring", "baru"), "batas_derau_w": config.get("batas_derau_w", 0.7),
             "profil": [profil_publik(n) for n in config["profil"]],
             "presets": [{"jenis": k, "label": v["label"], "ikon": v["ikon"], "ambang": v["ambang"],
                          "referensi": v["referensi"], "arti": v["arti"]} for k, v in PRESETS.items()],

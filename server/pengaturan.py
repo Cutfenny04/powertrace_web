@@ -18,6 +18,8 @@ DEFAULT_CONFIG = {
     "golongan": 4,             # id di GOLONGAN (R-1 1.300–2.200 VA)
     "jendela_sampel": 3,       # status dihitung dari 3 hasil baca sensor terakhir
     "perangkat_aktif": "laptop",
+    "penyaring": "baru",       # "lama" / "baru" / "mati", lihat server/penyaring.py
+    "batas_derau_w": 0.7,      # W, hasil ukur stopkontak kosong (analisis/analisis_derau.py)
     "profil": {
         "laptop": {"jenis": "laptop", **PRESETS["laptop"]["ambang"], "dikalibrasi": False},
         "kipas": {"jenis": "kipas", **PRESETS["kipas"]["ambang"], "dikalibrasi": False},

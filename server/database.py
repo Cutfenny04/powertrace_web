@@ -21,6 +21,9 @@ def _buka():
     kolom = [r[1] for r in c.execute("PRAGMA table_info(readings)")]
     if "p_mentah" not in kolom:         # database versi lama: tambah kolom daya mentah
         c.execute("ALTER TABLE readings ADD COLUMN p_mentah REAL")
+    for k in ("i_mentah", "pf_mentah"):  # arus & PF asli sebelum penyaring derau
+        if k not in kolom:
+            c.execute(f"ALTER TABLE readings ADD COLUMN {k} REAL")
     c.execute("UPDATE readings SET status='AKTIF' WHERE status='HIDUP'")   # data versi lama
     # penanda kejadian yang diketik di grafik, mis. "kecepatan 2"
     c.execute("""CREATE TABLE IF NOT EXISTS penanda(
@@ -34,11 +37,12 @@ conn = _buka()
 
 def simpan(ts, perangkat, r, status):
     with db_lock:
-        conn.execute("INSERT INTO readings (ts,perangkat,v,i,p,e,f,pf,status,p_mentah) "
-                     "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        conn.execute("INSERT INTO readings (ts,perangkat,v,i,p,e,f,pf,status,p_mentah,i_mentah,pf_mentah) "
+                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                      (ts, perangkat, r.get("v"), r.get("i"), r.get("p"),
                       r.get("e"), r.get("f"), r.get("pf"), status,
-                      r.get("p_mentah", r.get("p"))))
+                      r.get("p_mentah", r.get("p")), r.get("i_mentah", r.get("i")),
+                      r.get("pf_mentah", r.get("pf"))))
         conn.commit()
 
 
@@ -93,8 +97,10 @@ def ringkasan(menit, tarif_kwh):
 
 def semua_csv():
     with db_lock:
-        rows = conn.execute("SELECT ts,perangkat,v,i,p,e,f,pf,status,p_mentah FROM readings ORDER BY ts").fetchall()
-    lines = ["waktu,perangkat,tegangan_v,arus_a,daya_w,energi_kwh,frekuensi_hz,pf,status,daya_mentah_sensor_w"]
+        rows = conn.execute("SELECT ts,perangkat,v,i,p,e,f,pf,status,p_mentah,i_mentah,pf_mentah,ts "
+                            "FROM readings ORDER BY ts").fetchall()
+    lines = ["waktu,perangkat,tegangan_v,arus_a,daya_w,energi_kwh,frekuensi_hz,pf,status,"
+             "daya_mentah_sensor_w,arus_mentah_a,pf_mentah,ts_unix"]
     for r in rows:
         waktu = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r[0]))
         lines.append(",".join([waktu] + ["" if x is None else str(x) for x in r[1:]]))
